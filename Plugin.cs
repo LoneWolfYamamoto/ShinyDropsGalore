@@ -10,7 +10,7 @@ using System.Text.Json;
 using SharpPluginLoader.Core;
 using SharpPluginLoader.Core.Entities;
 
-// Shiny Drops Galore (ShinyDropsGalore) 1.0.0
+// Shiny Drops Galore (ShinyDropsGalore) 1.0.1
 // SharpPluginLoader 2.0.0 plugin for Monster Hunter: World Iceborne, PC, game version 15.23 (build 421810).
 //
 // When a large monster loses health (from anyone's attack), it drops many glowing drops at once. Mode (1 - 3):
@@ -21,9 +21,7 @@ using SharpPluginLoader.Core.Entities;
 // the game draws what each drop gives as usual and scatters them on the ground around the monster. The only value the
 // plugin writes is the drop limit of each kind in the monster's drop data. It works only on the game thread
 // (OnUpdate), at most 8 drops a frame, and waits while 150 or more drops are on the ground.
-// InMultiplayer (on by default): when off, nothing is done while another hunter is in the stage or more than one
-// member is in the quest session (an unreadable session counts as multiplayer). Other hunters may see the pile and
-// pick from it.
+// It works the same in solo play and in multiplayer. Other hunters may see the pile and pick from it.
 // Safety: it runs only when the exe is build 421810 and six byte patterns of the functions it uses are where they
 // are expected (a 5-byte jump of another mod at a function start is accepted); else it stays off and says why in the
 // SharpPluginLoader log.
@@ -39,9 +37,6 @@ public sealed class Config
     // 1 = first hit, 10 times the limit; 2 = every hit, up to the limit (never runs out); 3 = first hit, 60 drops.
     // A monster keeps the mode it got on its first hit.
     public int Mode { get; set; } = 1;
-    // Also in multiplayer. Off = nothing is done while another hunter is in the stage or more than one member is in
-    // the quest session.
-    public bool InMultiplayer { get; set; } = true;
     // Write the plugin's own log file (nativePC\plugins\CSharp\ShinyDropsGalore\logs\).
     public bool WriteLog { get; set; } = false;
 }
@@ -51,7 +46,7 @@ public unsafe class Plugin : IPlugin
     public string Name => "Shiny Drops Galore";
     public string Author => "LoneWolfYamamoto";
 
-    private const string Version = "1.0.0";
+    private const string Version = "1.0.1";
     private const uint Build421810 = 0x66D13CB6;
 
     // ---- places (game version 15.23, build 421810) ----
@@ -65,8 +60,6 @@ public unsafe class Plugin : IPlugin
     private const int EmHealthComp = 0x7670, HcMax = 0x60, HcCur = 0x64;
     private const long RvaQuestFlags = 0x500ED30;
     private const long RvaSpawn = 0x2CB220;
-    private const long RvaPlayerMgr = 0x500ECA0, RvaNet = 0x51C46B8;
-    private const double MultiEvery = 0.5;
 
     private const int PerFrame = 8;           // drop calls per frame at most (each call searches the ground)
     private const int GroundLimit = 150;      // with this many drops on the ground, wait for pickups (nothing is lost)
@@ -234,20 +227,20 @@ public unsafe class Plugin : IPlugin
     private HashSet<long> _live = new();
     private int _lastMode = -1;
     private bool _lastEnabled = true, _paused;
-    private string? _multiWhy, _lastMultiWhy;
-    private bool _lastInMulti = true;
-    private double _multiAt = -1;
 
     // ---- start ----
+    public void OnImGuiFreeRender() => EmbeddedModMenu.EmbeddedMenu.Draw();
+
     public void OnLoad()
     {
+        EmbeddedModMenu.EmbeddedMenu.Attach(this);
         try
         {
             _dir = PluginDir();
             LoadConfig();
             if (_config.WriteLog) OpenLog();
             Write($"ShinyDropsGalore {Version} loaded");
-            Write($"config: Enabled {_config.Enabled} Mode {_config.Mode} InMultiplayer {_config.InMultiplayer}");
+            Write($"config: Enabled {_config.Enabled} Mode {_config.Mode}");
             try { var m = Process.GetCurrentProcess().MainModule; if (m != null) _exe = m.BaseAddress.ToInt64(); } catch { _exe = 0; }
             uint stamp = 0;
             if (_exe != 0 && TryRead(_exe + 0x3C, out int lfanew) && lfanew > 0 && lfanew < 0x1000 && TryRead(_exe + lfanew + 8, out uint ts)) stamp = ts;
@@ -265,13 +258,14 @@ public unsafe class Plugin : IPlugin
             _spawn = (delegate* unmanaged<nint, int, uint, float*, long, int, void>)(_exe + RvaSpawn);
             _ready = true;
             Write("all patterns ok: plugin on");
-            Log.Info($"[ShinyDropsGalore] {Version} on: Enabled {_config.Enabled}, Mode {_config.Mode}, InMultiplayer {_config.InMultiplayer}");
+            Log.Info($"[ShinyDropsGalore] {Version} on: Enabled {_config.Enabled}, Mode {_config.Mode}");
         }
         catch (Exception e) { _ready = false; Log.Error($"[ShinyDropsGalore] start failed, the plugin stays off: {e.GetType().Name}: {e.Message}"); }
     }
 
     public void OnUnload()
     {
+        EmbeddedModMenu.EmbeddedMenu.Detach();
         try { lock (_lock) { _w?.Dispose(); _w = null; } } catch { }
         _w = null;
     }
@@ -291,6 +285,7 @@ public unsafe class Plugin : IPlugin
     // ---- every frame ----
     public void OnUpdate(float deltaTime)
     {
+        EmbeddedModMenu.EmbeddedMenu.Update();
         if (!_ready) return;
         try { Tick(); }
         catch (Exception e) { Write($"error in OnUpdate (skipped this frame): {e.GetType().Name}: {e.Message}"); }
@@ -308,21 +303,12 @@ public unsafe class Plugin : IPlugin
         while (_destroyed.TryDequeue(out var gone)) Forget(gone, "destroy");
 
         int mode = ModeOf(_config);
-        bool enabled = _config.Enabled, inMulti = _config.InMultiplayer;
-        if (mode != _lastMode || enabled != _lastEnabled || inMulti != _lastInMulti)
+        bool enabled = _config.Enabled;
+        if (mode != _lastMode || enabled != _lastEnabled)
         {
-            Write($"setting: Enabled {enabled} Mode {mode} InMultiplayer {inMulti} multiplayer now: {_multiWhy ?? "no"}{(!inMulti && _multiWhy != null ? " (held)" : "")} (a mode applies to monsters not hit yet; pending drops wait while off)");
-            _lastMode = mode; _lastEnabled = enabled; _lastInMulti = inMulti;
+            Write($"setting: Enabled {enabled} Mode {mode} (a mode applies to monsters not hit yet; pending drops wait while off)");
+            _lastMode = mode; _lastEnabled = enabled;
         }
-        // with InMultiplayer off, check every frame (stop at once in multiplayer); with it on, every 0.5 s (for the log only)
-        if (!inMulti || _multiAt < 0 || Now - _multiAt >= MultiEvery) { _multiAt = Now; _multiWhy = MultiWhy(); }
-        if (_multiWhy != _lastMultiWhy)
-        {
-            Write(_multiWhy != null ? $"multiplayer: {_multiWhy}{(inMulti ? "" : " (InMultiplayer off: nothing is dropped, pending drops wait)")}" : "multiplayer: no (alone)");
-            _lastMultiWhy = _multiWhy;
-        }
-        // multiplayer with InMultiplayer off acts as Enabled off (no new drops, no limit restores, pending drops wait)
-        enabled = enabled && (_multiWhy == null || inMulti);
 
         Monster[] all;
         try { all = Monster.GetAllMonsters(); } catch { return; }
@@ -343,35 +329,6 @@ public unsafe class Plugin : IPlugin
 
         foreach (var m in _mons.Values.ToArray()) Step(m, enabled, mode);
         if (enabled) Pump();
-    }
-
-    // Why this is multiplayer, else null: another hunter in the stage, or more than one member in the quest session
-    // (an unreadable session counts as multiplayer).
-    private string? MultiWhy()
-    {
-        long pl = 0;
-        try { pl = Player.MainPlayer?.Instance ?? 0; } catch { pl = 0; }
-        long sp = Ptr(_exe + RvaPlayerMgr);
-        // the own hunter not readable yet (loading into an SOS quest, for example): counts as multiplayer (only waits)
-        if (pl == 0) return "own hunter not readable yet";
-        if (sp != 0)
-            for (int i = 0; i < 24; i++)
-            {
-                long p = Ptr(sp + 0x58 + i * 0x740L);
-                if (p != 0 && p != pl && TryRead(p + 0xC, out byte f) && (f & 0xE) != 0) return "another hunter in the stage";
-            }
-        long net = Ptr(_exe + RvaNet);
-        long s0 = net != 0 ? Ptr(net + 0x258) : 0;
-        long db0 = s0 != 0 ? Ptr(s0 + 0x10) : 0;
-        if (db0 != 0 && TryRead(db0 + 0xBFF0, out byte on) && (on & 1) != 0)
-        {
-            var flags = new byte[16 * 0x130];
-            if (!TryReadBytes(db0 + 0x66D0, flags, flags.Length)) return "quest session unreadable";
-            int members = 0;
-            for (int i = 0; i < 16; i++) if (flags[i * 0x130] != 0) members++;
-            if (members > 1) return $"{members} members in the quest session";
-        }
-        return null;
     }
 
     private static bool ReadHp(long em, out float cur, out float max)

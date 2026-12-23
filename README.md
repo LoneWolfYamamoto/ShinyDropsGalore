@@ -1,4 +1,4 @@
-# Shiny Drops Galore (ShinyDropsGalore) 1.0.0
+# Shiny Drops Galore (ShinyDropsGalore) 1.0.1
 
 When a large monster loses health, it drops many glowing drops at once. Pick one of three modes (by default, 10 times the normal limit on the first hit). No key to press.
 
@@ -23,7 +23,9 @@ When a large monster loses health, it drops many glowing drops at once. Pick one
 
 ## Usage
 
-Install it and it works. There is no key to press. To stop it, set `Enabled` to `false`.
+Install it and it works. No key is needed. To stop it, set `Enabled` to `false`.
+
+- `F5` opens the settings menu: change the on/off switch and the mode (`Mode`, 1 to 3) during play. A new mode applies to monsters that have not lost health yet.
 
 ## Settings
 
@@ -31,12 +33,19 @@ Install it and it works. There is no key to press. To stop it, set `Enabled` to 
 |---|---|---|
 | `Enabled` | `true` | `false` turns the mod off. |
 | `Mode` | `1` | How the drops come, from 1 to 3 (other values are read as the nearest of them). `1`: on the first hit, 10 times the monster's normal limit. `2`: on every hit, drops again until the ground holds the normal limit; picking up never uses the limit up. `3`: on the first hit, 60 drops in all, shared like the normal limits. Each monster keeps the mode in effect when it first loses health. |
-| `InMultiplayer` | `true` | `false`: does nothing while another hunter is on the same map or while the quest has two or more members. |
 | `WriteLog` | `false` | Write the mod's own log file to `nativePC\plugins\CSharp\ShinyDropsGalore\logs\`. |
+
+## Settings menu (F5)
+
+- Press `F5` in the game to open the settings menu. It is built into this mod, so there is nothing else to download.
+- The menu lists all SharpPluginLoader mods you have installed. Most mods by LoneWolfYamamoto can be switched on and off and set up there while you play.
+- With several of these mods installed, there is still only one menu.
+- The menu starts in English and can be switched to Japanese. The language also applies to the settings screens of the mods. Its key (`MenuKey`), its language and the values you change are kept in `nativePC\plugins\CSharp\ModMenuSettings\ModMenuSettings.json`. Mods with a settings screen of their own keep their settings in their own json file.
+- A value you changed in the menu is used again at the next start, even if you edit the mod's config file. To change it, use the menu again, or delete `ModMenuSettings.json` while the game is closed.
 
 ## Multiplayer
 
-- By default it also works in multiplayer. It gives you an advantage in gathering materials. To use it only in solo play, set `InMultiplayer` to `false`.
+- It works in multiplayer the same way as in solo play. It gives you an advantage in gathering materials.
 
 ## Known issues
 
@@ -49,7 +58,7 @@ Install it and it works. There is no key to press. To stop it, set `Enabled` to 
 
 ## Uninstallation
 
-Close the game and delete the folder `nativePC\plugins\CSharp\ShinyDropsGalore`.
+Close the game and delete the folder `nativePC\plugins\CSharp\ShinyDropsGalore`. When you have removed all mods by LoneWolfYamamoto, you can delete the folder `ModMenuSettings` too.
 
 ## Disclaimer
 
@@ -88,7 +97,9 @@ Source: https://github.com/LoneWolfYamamoto/ShinyDropsGalore
 
 ### 使い方
 
-導入するだけで動きます。キー操作はありません。止めたいときは、設定の `Enabled` を `false` にします。
+導入するだけで動きます。キー操作は要りません。止めたいときは、設定の `Enabled` を `false` にします。
+
+- `F5` の設定メニュー：ゲームの途中で、オン/オフと落とし方（`Mode`、1〜3）を変えられます。新しい落とし方は、まだ体力が減っていないモンスターから効きます。
 
 ### 主な設定
 
@@ -96,13 +107,12 @@ Source: https://github.com/LoneWolfYamamoto/ShinyDropsGalore
   - `1`：最初の一撃で、そのモンスターの上限の 10 倍を落とします。
   - `2`：攻撃が当たるたびに、地面の数が上限になるまで落とし直します。拾っても上限は減りません。
   - `3`：最初の一撃で、合わせて 60 個を落とします。
-- `InMultiplayer`（初期値 `true`）：`false` にすると、同じマップにほかのハンターがいるときと、クエストの参加者が 2 人以上のときは何もしません。
 
 全設定は上の英語の Settings の表にあります。
 
 ### マルチプレイ
 
-- 初期設定ではマルチプレイでも動きます。素材集めで有利になります。ソロのときだけ動かすには、`InMultiplayer` を `false` にします。
+- マルチプレイでもソロと同じように動きます。素材集めで有利になります。
 
 ### 注意点
 
@@ -128,9 +138,18 @@ Source: https://github.com/LoneWolfYamamoto/ShinyDropsGalore
 - zip をゲームフォルダ（`MonsterHunterWorld.exe` のある場所）に展開し、`nativePC\plugins\CSharp\ShinyDropsGalore\ShinyDropsGalore.dll` の位置に置かれるようにします。
 - 設定ファイル `nativePC\plugins\CSharp\ShinyDropsGalore\ShinyDropsGalore.json` は初回起動時に作られます。編集はゲームを閉じてから行ってください。
 
+### 設定メニュー（F5）
+
+- ゲーム中に `F5` を押すと、設定メニューが開きます。この MOD に入っているので、ほかに導入するものはありません。
+- メニューには、導入している SharpPluginLoader の MOD がすべて並びます。LoneWolfYamamoto の MOD は、ほとんどがゲーム中にオン/オフと設定を変えられます。
+- この作者の MOD を複数入れていても、メニューは 1 つだけです。
+- 初めは英語で、画面の上で日本語に切り替えられます。各 MOD の設定画面も同じ言語になります。メニューのキー（`MenuKey`）、言語、変えた値は `nativePC\plugins\CSharp\ModMenuSettings\ModMenuSettings.json` に残ります。自分の設定画面を持つ MOD の設定は、その MOD の json に残ります。
+- メニューで変えた値は、MOD の設定ファイルを書き換えても、次の起動でまた使われます。変えるときはメニューで変え直すか、ゲームを閉じて `ModMenuSettings.json` を削除してください。
+
 ### 削除
 
 - ゲームを閉じて `nativePC\plugins\CSharp\ShinyDropsGalore` フォルダを削除します。
+- この作者の MOD をすべて削除したら、`ModMenuSettings` フォルダも削除できます。
 
 ### 注意
 
